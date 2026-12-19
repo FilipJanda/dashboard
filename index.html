@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Můj dashboard</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#1b1f24;--mu:#6b7280;--bd:#e3e6ea;--ac:#4f6df5;--ok:#22a06b;--err:#d33;--škola:#e8912d;--sport:#22a06b;--tech:#4f6df5;--other:#8b8f98;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111317;--card:#1b1e24;--tx:#e8eaee;--mu:#9aa0ab;--bd:#2b2f37;--ac:#7b92ff;--ok:#3ccf91;--err:#ff6b6b;--škola:#f0a24a;--sport:#3ccf91;--tech:#7b92ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111317;--card:#1b1e24;--tx:#e8eaee;--mu:#9aa0ab;--bd:#2b2f37;--ac:#7b92ff;--ok:#3ccf91;--err:#ff6b6b;--škola:#f0a24a;--sport:#3ccf91;--tech:#7b92ff;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:16px}
+header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+h1{font-size:20px;margin:0}
+.date{color:var(--mu);font-size:14px}
+.qa{flex:1;min-width:240px;display:flex;gap:8px}
+input,textarea,button{font:inherit;color:var(--tx)}
+input,textarea{border:1px solid var(--bd);border-radius:10px;background:var(--card);padding:10px 12px}
+.qa input{flex:1}
+button{border:1px solid var(--bd);background:var(--card);border-radius:10px;padding:8px 12px;cursor:pointer}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff}
+.hint{color:var(--mu);font-size:12px;margin:0 0 10px}
+#st{font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid var(--bd);color:var(--mu)}
+#st.ok{color:var(--ok)}#st.err{color:var(--err)}
+#set{display:none;margin-bottom:14px}
+#set label{display:block;font-size:12px;color:var(--mu);margin:8px 0 3px}
+#set input{width:100%}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;min-width:0}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.dh{font-size:11px;color:var(--mu)}
+.day{aspect-ratio:1;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;border:1px solid transparent;padding:0;background:none}
+.day:hover{background:var(--bg)}.day.today{border-color:var(--ac)}.day.sel{background:var(--ac);color:#fff}.day.out{opacity:.35}
+.dots{display:flex;gap:2px;height:5px}.dot{width:5px;height:5px;border-radius:50%}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.filters button{padding:3px 10px;font-size:12px;border-radius:99px}
+.filters button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.task{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--bd)}
+.task:last-child{border:0}.task input{margin-top:4px;accent-color:var(--ok)}
+.task.done .t{text-decoration:line-through;color:var(--mu)}
+.meta{font-size:12px;color:var(--mu)}
+.tag{font-size:11px;padding:1px 8px;border-radius:99px;color:#fff;margin-left:6px}
+.x{margin-left:auto;border:0;background:none;color:var(--mu);padding:0 4px}
+textarea{width:100%;min-height:70px;resize:vertical;background:var(--bg)}
+.note{padding:8px 0;border-bottom:1px solid var(--bd);white-space:pre-wrap;word-break:break-word}
+.note:last-child{border:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+@media(max-width:600px){.stats{grid-template-columns:1fr}}
+.big{font-size:28px;font-weight:700}
+.bars{display:flex;gap:6px;align-items:flex-end;height:60px}
+.bar{flex:1;background:var(--ac);border-radius:4px 4px 0 0;min-height:3px;opacity:.85}
+.bl{display:flex;gap:6px;font-size:11px;color:var(--mu);text-align:center}.bl span{flex:1}
+.empty{color:var(--mu);font-size:13px;padding:6px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div><h1>Můj dashboard</h1><div class="date" id="today"></div></div>
+<div class="qa"><input id="qa" placeholder="Rychlý zápis: Odevzdat referát pátek 18:00 #škola" autocomplete="off"><button class="p" id="qab">Přidat</button></div>
+<span id="st">Nepřipojeno</span><button id="rf" title="Načíst z vaultu">↻</button><button id="gear" title="Připojení">⚙</button><button id="theme" title="Vzhled">◐</button>
+</header>
+<div class="hint">Tip: napiš den (dnes, zítra, pátek, 24.12.), čas (18:00) a štítek (#škola, #sport, #tech). Úkoly se ukládají do <b>tasks/tasks.md</b>, poznámky do <b>tasks/notes.md</b>.</div>
+
+<section class="card" id="set">
+<h2>Připojení k vaultu</h2>
+<label>Repozitář</label><input id="c-repo" value="FilipJanda/project_mind">
+<label>Větev</label><input id="c-br" value="main">
+<label>Token (zůstane jen v tomto prohlížeči)</label><input id="c-tok" type="password" autocomplete="off" placeholder="github_pat_...">
+<div style="margin-top:10px"><button class="p" id="c-save">Uložit a připojit</button></div>
+</section>
+
+<div class="grid">
+<section class="card"><h2><span id="mt"></span><span><button id="pm">‹</button> <button id="nm">›</button></span></h2><div class="cal" id="cal"></div></section>
+<section class="card"><h2><span>Úkoly</span><span class="meta" id="tc"></span></h2><div class="filters" id="fl"></div><div id="tl"></div></section>
+<section class="card"><h2>Poznámky a nápady</h2><textarea id="nt" placeholder="Napadlo tě něco? Napiš to sem."></textarea><div style="margin:8px 0"><button class="p" id="nb">Uložit poznámku</button></div><div id="nl"></div></section>
+</div>
+<div class="stats">
+<section class="card"><h2>Splněno tento týden</h2><div class="big" id="s1">0</div></section>
+<section class="card"><h2>Otevřené úkoly</h2><div class="big" id="s2">0</div></section>
+<section class="card"><h2>Posledních 7 dní</h2><div class="bars" id="bars"></div><div class="bl" id="bl"></div></section>
+</div>
+</div>
+<script>
+const TAGS=["škola","sport","tech"],DN=["Po","Út","St","Čt","Pá","So","Ne"];
+const WD={"pondělí":1,"úterý":2,"středa":3,"středu":3,"čtvrtek":4,"pátek":5,"sobota":6,"sobotu":6,"neděle":0,"neděli":0};
+const $=id=>document.getElementById(id);
+const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const now=new Date();
+let S={tasks:[],extra:[],notes:[],filter:"vše",sel:null,m:new Date(now.getFullYear(),now.getMonth(),1)},uid=1,pending=0,chain=Promise.resolve();
+const SHA={},FILES={tasks:"tasks/tasks.md",notes:"tasks/notes.md"};
+let C={repo:"FilipJanda/project_mind",branch:"main",token:""};
+try{Object.assign(C,JSON.parse(localStorage.getItem("dashcfg")||"{}"))}catch(e){}
+
+function setSt(m,c){const s=$("st");s.textContent=m;s.className=c||""}
+const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,"")),c=>c.charCodeAt(0)));
+const enc=s=>{let b="";new TextEncoder().encode(s).forEach(c=>b+=String.fromCharCode(c));return btoa(b)};
+const H=()=>({Authorization:"Bearer "+C.token,Accept:"application/vnd.github+json"});
+const url=n=>"https://api.github.com/repos/"+C.repo+"/contents/"+FILES[n];
+const errMsg=r=>r.status===401?"Token nefunguje":r.status===404?"Repozitář nenalezen":r.status===403?"Token nemá oprávnění":"Chyba "+r.status;
+
+async function getFile(n){
+ const r=await fetch(url(n)+"?ref="+encodeURIComponent(C.branch),{headers:H(),cache:"no-store"});
+ if(r.status===404){SHA[n]=null;return{text:"",missing:true}}
+ if(!r.ok)throw new Error(errMsg(r));
+ const j=await r.json();SHA[n]=j.sha;return{text:dec(j.content)};
+}
+function parseTasks(txt){
+ const extra=[],tasks=[];
+ txt.split("\n").forEach(l=>{
+  const m=l.match(/^- \[( |x|X)\] (.*)$/);
+  if(!m){if(l.trim())extra.push(l);return}
+  let s=m[2];const g=re=>{const x=s.match(re);if(x){s=s.replace(x[0],"");return x[1]}return""};
+  const o={id:uid++,done:m[1]!==" "};
+  o.d=g(/📅\s*(\d{4}-\d{2}-\d{2})/);o.h=g(/⏰\s*(\d{2}:\d{2})/);o.doneAt=g(/✅\s*(\d{4}-\d{2}-\d{2})/);o.tag=g(/#(\S+)/);
+  o.t=s.replace(/\s+/g," ").trim();tasks.push(o);
+ });
+ return{extra,tasks};
+}
+const serTasks=()=>{
+ const head=S.extra.length?S.extra:["# Úkoly"];
+ return head.join("\n")+"\n\n"+S.tasks.map(t=>"- ["+(t.done?"x":" ")+"] "+t.t+(t.d?" 📅 "+t.d:"")+(t.h?" ⏰ "+t.h:"")+(t.done&&t.doneAt?" ✅ "+t.doneAt:"")+(t.tag?" #"+t.tag:"")).join("\n")+"\n";
+};
+const parseNotes=txt=>txt.split(/^### /m).slice(1).map(b=>{const i=b.indexOf("\n");return{d:b.slice(0,i).trim(),t:b.slice(i+1).trim()}});
+const serNotes=()=>"# Poznámky\n\n"+S.notes.map(n=>"### "+n.d+"\n"+n.t+"\n").join("\n");
+
+async function pull(){
+ if(!C.token||pending)return;
+ try{
+  setSt("Načítám…");
+  const a=await getFile("tasks"),b=await getFile("notes");
+  const p=parseTasks(a.text);S.tasks=p.tasks;S.extra=p.extra;S.notes=parseNotes(b.text);
+  setSt("Připojeno ✓","ok");render();
+ }catch(e){setSt(e.message||"Chyba připojení","err")}
+}
+async function put(n,retry){
+ const text=n==="tasks"?serTasks():serNotes();
+ const body={message:"Dashboard: "+n,content:enc(text),branch:C.branch};
+ if(SHA[n])body.sha=SHA[n];
+ const r=await fetch(url(n),{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},H()),body:JSON.stringify(body)});
+ if(r.ok){SHA[n]=(await r.json()).content.sha;return}
+ if((r.status===409||r.status===422)&&!retry){await getFile(n);return put(n,true)}
+ throw new Error(errMsg(r));
+}
+function push(n){
+ if(!C.token){setSt("Nejdřív se připoj (⚙)","err");return}
+ pending++;setSt("Ukládám…");
+ chain=chain.then(()=>put(n)).then(()=>{pending--;if(!pending)setSt("Uloženo ✓","ok")}).catch(e=>{pending--;setSt(e.message||"Chyba ukládání","err")});
+}
+
+function parse(x){
+ let t=x,tag="",d="",h="",m=t.match(/#(\S+)/);
+ if(m){tag=m[1].toLowerCase();t=t.replace(m[0],"")}
+ m=t.match(/\b(\d{1,2}):(\d{2})\b/);if(m){h=m[1].padStart(2,"0")+":"+m[2];t=t.replace(m[0],"")}
+ m=t.match(/\b(\d{1,2})\.\s?(\d{1,2})\./);
+ if(m){d=key(new Date(now.getFullYear(),+m[2]-1,+m[1]));t=t.replace(m[0],"")}
+ else{m=t.match(/\b(dnes|zítra|pozítří)\b/i);
+  if(m){d=key(add(now,{"dnes":0,"zítra":1,"pozítří":2}[m[1].toLowerCase()]));t=t.replace(m[0],"")}
+  else{m=t.match(/\b(pondělí|úterý|středa|středu|čtvrtek|pátek|sobota|sobotu|neděle|neděli)\b/i);
+   if(m){d=key(add(now,(WD[m[1].toLowerCase()]-now.getDay()+7)%7||7));t=t.replace(m[0],"")}}}
+ return{t:t.replace(/\s+/g," ").trim(),tag,d,h};
+}
+function addTask(){
+ const i=$("qa"),p=parse(i.value);if(!p.t)return;
+ S.tasks.unshift({id:uid++,t:p.t,d:p.d,h:p.h,tag:p.tag,done:false,doneAt:""});
+ i.value="";push("tasks");render();
+}
+const tagHtml=g=>g?'<span class="tag" style="background:var(--'+(TAGS.includes(g)?g:"other")+')">'+esc(g)+'</span>':"";
+const fmt=k=>{const[a,b,c]=k.split("-");return +c+". "+ +b+"."};
+function render(){
+ $("today").textContent=now.toLocaleDateString("cs-CZ",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+ const y=S.m.getFullYear(),mo=S.m.getMonth();
+ $("mt").textContent=S.m.toLocaleDateString("cs-CZ",{month:"long",year:"numeric"});
+ const first=new Date(y,mo,1),start=add(first,-((first.getDay()+6)%7));
+ let h=DN.map(d=>'<div class="dh">'+d+'</div>').join("");
+ for(let i=0;i<42;i++){
+  const d=add(start,i),k=key(d),ts=S.tasks.filter(t=>t.d===k&&!t.done);
+  const dots=ts.slice(0,3).map(t=>'<i class="dot" style="background:var(--'+(TAGS.includes(t.tag)?t.tag:"other")+')"></i>').join("");
+  h+='<button class="day'+(d.getMonth()!==mo?" out":"")+(k===key(now)?" today":"")+(k===S.sel?" sel":"")+'" data-k="'+k+'">'+d.getDate()+'<span class="dots">'+dots+'</span></button>';
+ }
+ $("cal").innerHTML=h;
+ $("cal").querySelectorAll(".day").forEach(b=>b.onclick=()=>{S.sel=S.sel===b.dataset.k?null:b.dataset.k;render()});
+ $("fl").innerHTML=["vše",...TAGS].map(f=>'<button class="'+(S.filter===f?"on":"")+'" data-f="'+f+'">'+f+'</button>').join("")+(S.sel?'<button data-f="__day" class="on">den '+fmt(S.sel)+' ✕</button>':"");
+ $("fl").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(b.dataset.f==="__day")S.sel=null;else S.filter=b.dataset.f;render()});
+ const ts=S.tasks.filter(t=>(S.filter==="vše"||t.tag===S.filter)&&(!S.sel||t.d===S.sel)).sort((a,b)=>a.done-b.done||(a.d||"9").localeCompare(b.d||"9"));
+ $("tc").textContent=S.tasks.filter(t=>!t.done).length+" otevřených";
+ $("tl").innerHTML=ts.length?ts.map(t=>'<div class="task'+(t.done?" done":"")+'"><input type="checkbox" data-id="'+t.id+'" '+(t.done?"checked":"")+'><div><div class="t">'+esc(t.t)+tagHtml(t.tag)+'</div><div class="meta">'+(t.d?fmt(t.d)+(t.h?" v "+t.h:""):"bez termínu")+'</div></div><button class="x" data-del="'+t.id+'" aria-label="Smazat">✕</button></div>').join(""):'<div class="empty">Tady zatím nic není.</div>';
+ $("tl").querySelectorAll("input").forEach(c=>c.onchange=()=>{const t=S.tasks.find(x=>x.id==c.dataset.id);t.done=c.checked;t.doneAt=c.checked?key(now):"";push("tasks");render()});
+ $("tl").querySelectorAll(".x").forEach(b=>b.onclick=()=>{S.tasks=S.tasks.filter(x=>x.id!=b.dataset.del);push("tasks");render()});
+ $("nl").innerHTML=S.notes.length?S.notes.slice().reverse().map(n=>'<div class="note">'+esc(n.t)+'<div class="meta">'+esc(n.d)+'</div></div>').join(""):'<div class="empty">Zatím žádné poznámky.</div>';
+ const wk=add(now,-((now.getDay()+6)%7));
+ $("s1").textContent=S.tasks.filter(t=>t.done&&t.doneAt>=key(wk)).length;
+ $("s2").textContent=S.tasks.filter(t=>!t.done).length;
+ const days=[...Array(7)].map((_,i)=>add(now,i-6)),cnt=days.map(d=>S.tasks.filter(t=>t.doneAt===key(d)).length),mx=Math.max(1,...cnt);
+ $("bars").innerHTML=cnt.map(c=>'<div class="bar" style="height:'+Math.round(c/mx*100)+'%" title="'+c+'"></div>').join("");
+ $("bl").innerHTML=days.map(d=>"<span>"+DN[(d.getDay()+6)%7]+"</span>").join("");
+}
+$("qab").onclick=addTask;
+$("qa").onkeydown=e=>{if(e.key==="Enter")addTask()};
+$("pm").onclick=()=>{S.m=new Date(S.m.getFullYear(),S.m.getMonth()-1,1);render()};
+$("nm").onclick=()=>{S.m=new Date(S.m.getFullYear(),S.m.getMonth()+1,1);render()};
+$("nb").onclick=()=>{const v=$("nt");if(!v.value.trim())return;S.notes.push({d:key(now)+" "+now.toTimeString().slice(0,5),t:v.value.trim()});v.value="";push("notes");render()};
+$("rf").onclick=pull;
+$("gear").onclick=()=>{const s=$("set");s.style.display=s.style.display==="block"?"none":"block"};
+$("c-save").onclick=()=>{
+ C={repo:$("c-repo").value.trim(),branch:$("c-br").value.trim()||"main",token:$("c-tok").value.trim()};
+ try{localStorage.setItem("dashcfg",JSON.stringify(C))}catch(e){}
+ $("set").style.display="none";$("c-tok").value="";pull();
+};
+$("theme").onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=dark?"light":"dark"};
+$("c-repo").value=C.repo;$("c-br").value=C.branch;
+render();
+if(C.token){pull();setInterval(pull,60000)}else $("set").style.display="block";
+</script>
+</body>
+</html>
