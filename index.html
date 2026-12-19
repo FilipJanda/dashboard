@@ -43,6 +43,7 @@ button.p{background:var(--ac);border-color:var(--ac);color:#fff}
 .task.done .t{text-decoration:line-through;color:var(--mu)}
 .meta{font-size:12px;color:var(--mu)}
 .tag{font-size:11px;padding:1px 8px;border-radius:99px;color:#fff;margin-left:6px}
+.tg{font-size:12px;border:0;background:none;color:var(--mu);padding:0;max-width:110px}
 .x{margin-left:auto;border:0;background:none;color:var(--mu);padding:0 4px}
 textarea{width:100%;min-height:70px;resize:vertical;background:var(--bg)}
 .note{padding:8px 0;border-bottom:1px solid var(--bd);white-space:pre-wrap;word-break:break-word}
@@ -61,9 +62,9 @@ textarea{width:100%;min-height:70px;resize:vertical;background:var(--bg)}
 <header>
 <div><h1>Můj dashboard</h1><div class="date" id="today"></div></div>
 <div class="qa"><input id="qa" placeholder="Rychlý zápis: Odevzdat referát pátek 18:00 #škola" autocomplete="off"><button class="p" id="qab">Přidat</button></div>
-<span id="st">Nepřipojeno</span><button id="rf" title="Načíst z vaultu">↻</button><button id="gear" title="Připojení">⚙</button><button id="theme" title="Vzhled">◐</button>
+<span id="st">Nepřipojeno</span><button id="rf" title="Načíst z vaultu">↻</button><button id="tgb" title="Štítky">🏷</button><button id="gear" title="Připojení">⚙</button><button id="theme" title="Vzhled">◐</button>
 </header>
-<div class="hint">Tip: napiš den (dnes, zítra, pátek, 24.12.), čas (18:00) a štítek (#škola, #sport, #tech). Úkoly se ukládají do <b>tasks/tasks.md</b>, poznámky do <b>tasks/notes.md</b>.</div>
+<div class="hint">Tip: napiš den (dnes, zítra, pátek, 24.12.), čas (18:00) a štítek (např. #škola, vlastní štítky si upravíš přes 🏷). Úkoly se ukládají do <b>tasks/tasks.md</b>, poznámky do <b>notes/notes.md</b>.</div>
 
 <section class="card" id="set">
 <h2>Připojení k vaultu</h2>
@@ -72,6 +73,8 @@ textarea{width:100%;min-height:70px;resize:vertical;background:var(--bg)}
 <label>Token (zůstane jen v tomto prohlížeči)</label><input id="c-tok" type="password" autocomplete="off" placeholder="github_pat_...">
 <div style="margin-top:10px"><button class="p" id="c-save">Uložit a připojit</button></div>
 </section>
+
+<section class="card" id="tg" style="display:none;margin-bottom:14px"><h2>Štítky</h2><div id="tgl"></div><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><input id="tg-n" placeholder="nový štítek" style="flex:1;min-width:120px"><input type="color" id="tg-c" value="#8b5cf6" style="padding:2px;width:44px"><button class="p" id="tg-add">Přidat</button></div></section>
 
 <div class="grid">
 <section class="card"><h2><span id="mt"></span><span><button id="pm">‹</button> <button id="nm">›</button></span></h2><div class="cal" id="cal"></div></section>
@@ -85,15 +88,16 @@ textarea{width:100%;min-height:70px;resize:vertical;background:var(--bg)}
 </div>
 </div>
 <script>
-const TAGS=["škola","sport","tech"],DN=["Po","Út","St","Čt","Pá","So","Ne"];
+const DN=["Po","Út","St","Čt","Pá","So","Ne"];
 const WD={"pondělí":1,"úterý":2,"středa":3,"středu":3,"čtvrtek":4,"pátek":5,"sobota":6,"sobotu":6,"neděle":0,"neděli":0};
 const $=id=>document.getElementById(id);
 const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const now=new Date();
-let S={tasks:[],extra:[],notes:[],filter:"vše",sel:null,m:new Date(now.getFullYear(),now.getMonth(),1)},uid=1,pending=0,chain=Promise.resolve();
-const SHA={},FILES={tasks:"tasks/tasks.md",notes:"tasks/notes.md"};
+let S={tasks:[],extra:[],notes:[],tags:[{n:"škola",c:"#e8912d"},{n:"sport",c:"#22a06b"},{n:"tech",c:"#4f6df5"}],filter:"vše",sel:null,m:new Date(now.getFullYear(),now.getMonth(),1)},uid=1,pending=0,chain=Promise.resolve();
+const SHA={},FILES={tasks:"tasks/tasks.md",notes:"notes/notes.md",tags:"tasks/tags.json"};
+const names=()=>S.tags.map(t=>t.n),col=g=>(S.tags.find(t=>t.n===g)||{c:"#8b8f98"}).c;
 let C={repo:"FilipJanda/project_mind",branch:"main",token:""};
 try{Object.assign(C,JSON.parse(localStorage.getItem("dashcfg")||"{}"))}catch(e){}
 
@@ -133,13 +137,13 @@ async function pull(){
  if(!C.token||pending)return;
  try{
   setSt("Načítám…");
-  const a=await getFile("tasks"),b=await getFile("notes");
-  const p=parseTasks(a.text);S.tasks=p.tasks;S.extra=p.extra;S.notes=parseNotes(b.text);
+  const a=await getFile("tasks"),b=await getFile("notes"),c=await getFile("tags");
+  const p=parseTasks(a.text);S.tasks=p.tasks;S.extra=p.extra;S.notes=parseNotes(b.text);try{if(c.text)S.tags=JSON.parse(c.text)}catch(e){}
   setSt("Připojeno ✓","ok");render();
  }catch(e){setSt(e.message||"Chyba připojení","err")}
 }
 async function put(n,retry){
- const text=n==="tasks"?serTasks():serNotes();
+ const text=n==="tasks"?serTasks():n==="tags"?JSON.stringify(S.tags,null,1):serNotes();
  const body={message:"Dashboard: "+n,content:enc(text),branch:C.branch};
  if(SHA[n])body.sha=SHA[n];
  const r=await fetch(url(n),{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},H()),body:JSON.stringify(body)});
@@ -170,7 +174,15 @@ function addTask(){
  S.tasks.unshift({id:uid++,t:p.t,d:p.d,h:p.h,tag:p.tag,done:false,doneAt:""});
  i.value="";push("tasks");render();
 }
-const tagHtml=g=>g?'<span class="tag" style="background:var(--'+(TAGS.includes(g)?g:"other")+')">'+esc(g)+'</span>':"";
+const tagHtml=g=>g?'<span class="tag" style="background:'+col(g)+'">'+esc(g)+'</span>':"";
+const clean=x=>x.trim().toLowerCase().replace(/^#/,"").replace(/\s+/g,"-");
+const tagSel=t=>{const o=["",...names()];if(t.tag&&!o.includes(t.tag))o.push(t.tag);return '<select class="tg" data-tg="'+t.id+'">'+o.map(x=>'<option value="'+esc(x)+'"'+(x===t.tag?" selected":"")+'>'+(x?"#"+esc(x):"bez štítku")+'</option>').join("")+'</select>'};
+function renderTags(){
+ $("tgl").innerHTML=S.tags.map((t,i)=>'<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="color" data-ci="'+i+'" value="'+t.c+'" style="padding:2px;width:44px"><input data-ni="'+i+'" value="'+esc(t.n)+'" style="flex:1"><button class="x" data-di="'+i+'" aria-label="Smazat štítek">✕</button></div>').join("")||'<div class="empty">Žádné štítky.</div>';
+ $("tgl").querySelectorAll("[data-ci]").forEach(e=>e.onchange=()=>{S.tags[e.dataset.ci].c=e.value;push("tags");render()});
+ $("tgl").querySelectorAll("[data-ni]").forEach(e=>e.onchange=()=>{const t=S.tags[e.dataset.ni],n=clean(e.value);if(!n||S.tags.some(x=>x!==t&&x.n===n)){e.value=t.n;return}S.tasks.forEach(k=>{if(k.tag===t.n)k.tag=n});if(S.filter===t.n)S.filter=n;t.n=n;e.value=n;push("tags");push("tasks");render()});
+ $("tgl").querySelectorAll("[data-di]").forEach(e=>e.onclick=()=>{S.tags.splice(e.dataset.di,1);push("tags");render()});
+}
 const fmt=k=>{const[a,b,c]=k.split("-");return +c+". "+ +b+"."};
 function render(){
  $("today").textContent=now.toLocaleDateString("cs-CZ",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
@@ -180,18 +192,19 @@ function render(){
  let h=DN.map(d=>'<div class="dh">'+d+'</div>').join("");
  for(let i=0;i<42;i++){
   const d=add(start,i),k=key(d),ts=S.tasks.filter(t=>t.d===k&&!t.done);
-  const dots=ts.slice(0,3).map(t=>'<i class="dot" style="background:var(--'+(TAGS.includes(t.tag)?t.tag:"other")+')"></i>').join("");
+  const dots=ts.slice(0,3).map(t=>'<i class="dot" style="background:'+col(t.tag)+'"></i>').join("");
   h+='<button class="day'+(d.getMonth()!==mo?" out":"")+(k===key(now)?" today":"")+(k===S.sel?" sel":"")+'" data-k="'+k+'">'+d.getDate()+'<span class="dots">'+dots+'</span></button>';
  }
  $("cal").innerHTML=h;
  $("cal").querySelectorAll(".day").forEach(b=>b.onclick=()=>{S.sel=S.sel===b.dataset.k?null:b.dataset.k;render()});
- $("fl").innerHTML=["vše",...TAGS].map(f=>'<button class="'+(S.filter===f?"on":"")+'" data-f="'+f+'">'+f+'</button>').join("")+(S.sel?'<button data-f="__day" class="on">den '+fmt(S.sel)+' ✕</button>':"");
+ $("fl").innerHTML=["vše",...names()].map(f=>'<button class="'+(S.filter===f?"on":"")+'" data-f="'+f+'">'+f+'</button>').join("")+(S.sel?'<button data-f="__day" class="on">den '+fmt(S.sel)+' ✕</button>':"");
  $("fl").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(b.dataset.f==="__day")S.sel=null;else S.filter=b.dataset.f;render()});
  const ts=S.tasks.filter(t=>(S.filter==="vše"||t.tag===S.filter)&&(!S.sel||t.d===S.sel)).sort((a,b)=>a.done-b.done||(a.d||"9").localeCompare(b.d||"9"));
  $("tc").textContent=S.tasks.filter(t=>!t.done).length+" otevřených";
- $("tl").innerHTML=ts.length?ts.map(t=>'<div class="task'+(t.done?" done":"")+'"><input type="checkbox" data-id="'+t.id+'" '+(t.done?"checked":"")+'><div><div class="t">'+esc(t.t)+tagHtml(t.tag)+'</div><div class="meta">'+(t.d?fmt(t.d)+(t.h?" v "+t.h:""):"bez termínu")+'</div></div><button class="x" data-del="'+t.id+'" aria-label="Smazat">✕</button></div>').join(""):'<div class="empty">Tady zatím nic není.</div>';
+ $("tl").innerHTML=ts.length?ts.map(t=>'<div class="task'+(t.done?" done":"")+'"><input type="checkbox" data-id="'+t.id+'" '+(t.done?"checked":"")+'><div><div class="t">'+esc(t.t)+tagHtml(t.tag)+'</div><div class="meta">'+(t.d?fmt(t.d)+(t.h?" v "+t.h:""):"bez termínu")+' · '+tagSel(t)+'</div></div><button class="x" data-del="'+t.id+'" aria-label="Smazat">✕</button></div>').join(""):'<div class="empty">Tady zatím nic není.</div>';
  $("tl").querySelectorAll("input").forEach(c=>c.onchange=()=>{const t=S.tasks.find(x=>x.id==c.dataset.id);t.done=c.checked;t.doneAt=c.checked?key(now):"";push("tasks");render()});
  $("tl").querySelectorAll(".x").forEach(b=>b.onclick=()=>{S.tasks=S.tasks.filter(x=>x.id!=b.dataset.del);push("tasks");render()});
+ $("tl").querySelectorAll(".tg").forEach(e=>e.onchange=()=>{S.tasks.find(x=>x.id==e.dataset.tg).tag=e.value;push("tasks");render()});
  $("nl").innerHTML=S.notes.length?S.notes.slice().reverse().map(n=>'<div class="note">'+esc(n.t)+'<div class="meta">'+esc(n.d)+'</div></div>').join(""):'<div class="empty">Zatím žádné poznámky.</div>';
  const wk=add(now,-((now.getDay()+6)%7));
  $("s1").textContent=S.tasks.filter(t=>t.done&&t.doneAt>=key(wk)).length;
@@ -199,6 +212,7 @@ function render(){
  const days=[...Array(7)].map((_,i)=>add(now,i-6)),cnt=days.map(d=>S.tasks.filter(t=>t.doneAt===key(d)).length),mx=Math.max(1,...cnt);
  $("bars").innerHTML=cnt.map(c=>'<div class="bar" style="height:'+Math.round(c/mx*100)+'%" title="'+c+'"></div>').join("");
  $("bl").innerHTML=days.map(d=>"<span>"+DN[(d.getDay()+6)%7]+"</span>").join("");
+ const ae=document.activeElement;if(!(ae&&ae.tagName==="INPUT"&&$("tg").contains(ae)))renderTags();
 }
 $("qab").onclick=addTask;
 $("qa").onkeydown=e=>{if(e.key==="Enter")addTask()};
@@ -206,6 +220,8 @@ $("pm").onclick=()=>{S.m=new Date(S.m.getFullYear(),S.m.getMonth()-1,1);render()
 $("nm").onclick=()=>{S.m=new Date(S.m.getFullYear(),S.m.getMonth()+1,1);render()};
 $("nb").onclick=()=>{const v=$("nt");if(!v.value.trim())return;S.notes.push({d:key(now)+" "+now.toTimeString().slice(0,5),t:v.value.trim()});v.value="";push("notes");render()};
 $("rf").onclick=pull;
+$("tgb").onclick=()=>{const e=$("tg");e.style.display=e.style.display==="block"?"none":"block"};
+$("tg-add").onclick=()=>{const n=clean($("tg-n").value);if(!n||S.tags.some(x=>x.n===n))return;S.tags.push({n,c:$("tg-c").value});$("tg-n").value="";push("tags");render()};
 $("gear").onclick=()=>{const s=$("set");s.style.display=s.style.display==="block"?"none":"block"};
 $("c-save").onclick=()=>{
  C={repo:$("c-repo").value.trim(),branch:$("c-br").value.trim()||"main",token:$("c-tok").value.trim()};
